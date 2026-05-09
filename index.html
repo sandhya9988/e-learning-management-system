@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>E-Learning System</title>
+
+<style>
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: linear-gradient(135deg,#0f172a,#1e293b);
+  color: white;
+  margin: 0;
+}
+
+/* SCREENS */
+.screen {
+  display: none;
+  height: 100vh;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  animation: fade 0.5s ease;
+}
+
+.active { display: flex; }
+
+@keyframes fade {
+  from {opacity:0; transform:translateY(20px);}
+  to {opacity:1; transform:translateY(0);}
+}
+
+/* CARD */
+.container {
+  width: 360px;
+  padding: 25px;
+  background: rgba(255,255,255,0.05);
+  backdrop-filter: blur(10px);
+  border-radius: 15px;
+  box-shadow: 0 0 25px rgba(0,0,0,0.6);
+  text-align: center;
+}
+
+/* INPUT */
+input {
+  width: 100%;
+  padding: 12px;
+  margin: 8px 0;
+  border-radius: 8px;
+  border: none;
+  outline: none;
+}
+
+/* BUTTON */
+button {
+  padding: 10px 15px;
+  margin: 5px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: 0.3s;
+  font-weight: bold;
+}
+
+button:hover {
+  transform: scale(1.08);
+}
+
+/* COLORS */
+.add { background:#22c55e; }
+.next { background:#3b82f6; }
+.back { background:#64748b; }
+.edit { background:#f59e0b; }
+.view { background:#06b6d4; }
+.delete { background:#ef4444; }
+
+/* DASHBOARD */
+.dashboard {
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+  margin-top: 20px;
+}
+
+/* BOX */
+.box {
+  width: 350px;
+  background: rgba(255,255,255,0.05);
+  padding: 15px;
+  border-radius: 12px;
+  box-shadow: 0 0 15px rgba(0,0,0,0.5);
+}
+
+/* LIST */
+ul { list-style:none; padding:0; }
+
+li {
+  background: #334155;
+  margin: 10px 0;
+  padding: 12px;
+  border-radius: 8px;
+  transition: 0.3s;
+}
+
+li:hover {
+  background: #475569;
+}
+</style>
+</head>
+
+<body>
+
+<!-- PAGE 1 -->
+<div class="screen active" id="page1">
+  <div class="container">
+    <h2>Add Course</h2>
+    <input id="title" placeholder="Course Title">
+    <input id="desc" placeholder="Description">
+    <button class="add" onclick="addCourse()">Add</button>
+    <br><br>
+    <button class="next" onclick="goTo(2)">Next ➜</button>
+  </div>
+</div>
+
+<!-- PAGE 2 -->
+<div class="screen" id="page2">
+  <div class="container">
+    <h2>Add Module</h2>
+    <input id="mname" placeholder="Module Name">
+    <input id="cid" placeholder="Course ID">
+    <button class="add" onclick="addModule()">Add</button>
+    <br><br>
+    <button class="back" onclick="goTo(1)">⬅ Back</button>
+    <button class="next" onclick="goTo(3)">Next ➜</button>
+  </div>
+</div>
+
+<!-- PAGE 3 -->
+<div class="screen" id="page3">
+
+  <h1>📊 Dashboard</h1>
+
+  <div class="dashboard">
+
+    <!-- COURSES -->
+    <div class="box">
+      <h3>Courses</h3>
+      <button class="add" onclick="loadCourses()">Load</button>
+      <ul id="courses"></ul>
+    </div>
+
+    <!-- MODULES -->
+    <div class="box">
+      <h3 id="modulesTitle">Modules</h3>
+      <ul id="modules"></ul>
+    </div>
+
+  </div>
+
+  <br>
+  <button class="back" onclick="goTo(2)">⬅ Back</button>
+
+</div>
+
+<script>
+
+let currentCourseId = null;
+
+/* NAVIGATION */
+function goTo(page){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById("page"+page).classList.add("active");
+}
+
+/* ADD COURSE */
+function addCourse(){
+  const title = document.getElementById("title").value.trim().toLowerCase();
+  const desc = document.getElementById("desc").value.trim();
+
+  if(!title || !desc){
+    alert("Fill all fields");
+    return;
+  }
+
+  fetch("http://localhost:8080/courses")
+  .then(res=>res.json())
+  .then(data=>{
+
+    const exists = data.some(c=>c.title.toLowerCase()===title);
+
+    if(exists){
+      alert("Course already exists!");
+      return;
+    }
+
+    fetch("http://localhost:8080/courses",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({title,description:desc})
+    })
+    .then(()=>alert("Course added!"));
+
+  });
+}
+
+/* ADD MODULE */
+function addModule(){
+  const name = document.getElementById("mname").value;
+  const id = document.getElementById("cid").value;
+
+  if(!name || !id){
+    alert("Fill all fields");
+    return;
+  }
+
+  fetch("http://localhost:8080/modules",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      name,
+      course:{id:Number(id)}
+    })
+  })
+  .then(()=>alert("Module added"));
+}
+
+/* LOAD COURSES */
+function loadCourses(){
+  fetch("http://localhost:8080/courses")
+  .then(res=>res.json())
+  .then(data=>{
+    const list=document.getElementById("courses");
+    list.innerHTML="";
+
+    data.forEach((c,index)=>{
+  list.innerHTML+=`
+    <li>
+      <b>Course ${index + 1}: ${c.title}</b><br>
+      <button class="view" onclick="loadModules(${c.id})">View</button>
+      <button class="edit" onclick="editCourse(${c.id},'${c.title}')">Edit</button>
+    </li>
+  `;
+});
+  });
+}
+
+/* EDIT COURSE */
+function editCourse(id,oldTitle){
+  const newTitle=prompt("Edit course",oldTitle);
+  if(!newTitle) return;
+
+  fetch(`http://localhost:8080/courses/${id}`,{
+    method:"PUT",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({title:newTitle})
+  })
+  .then(()=>{
+    alert("Updated");
+    loadCourses();
+  });
+}
+
+/* LOAD MODULES */
+function loadModules(id){
+  currentCourseId=id;
+
+  document.getElementById("modulesTitle").innerText =
+    "Modules of Course " + id;
+
+  fetch(`http://localhost:8080/modules/course/${id}`)
+  .then(res=>res.json())
+  .then(data=>{
+    const list=document.getElementById("modules");
+    list.innerHTML="";
+
+    if(data.length===0){
+      list.innerHTML="<li>No modules</li>";
+      return;
+    }
+
+    data.forEach(m=>{
+      list.innerHTML+=`
+        <li>
+          ${m.name}<br>
+          <button class="edit" onclick="editModule(${m.id},'${m.name}')">Edit</button>
+          <button class="delete" onclick="deleteModule(${m.id})">Delete</button>
+        </li>
+      `;
+    });
+  });
+}
+
+/* DELETE MODULE */
+function deleteModule(id){
+  if(!confirm("Delete module?")) return;
+
+  fetch(`http://localhost:8080/modules/${id}`,{method:"DELETE"})
+  .then(()=>{
+    alert("Deleted");
+    loadModules(currentCourseId);
+  });
+}
+
+/* EDIT MODULE */
+function editModule(id,oldName){
+  const newName=prompt("Edit module",oldName);
+  if(!newName) return;
+
+  fetch(`http://localhost:8080/modules/${id}`,{
+    method:"PUT",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      id,
+      name:newName,
+      course:{id:currentCourseId}
+    })
+  })
+  .then(()=>{
+    alert("Updated");
+    loadModules(currentCourseId);
+  });
+}
+
+</script>
+
+</body>
+</html>
